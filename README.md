@@ -6,6 +6,11 @@ whether that decision is allowed to reach a broker.
 
 Supports paper trading and live trading on real accounts.
 
+**▶ Live strategy demo:** https://crypto-trading-demo.vercel.app — an interactive,
+self-contained walkthrough of the entry gate (long & short). The full engine
+(MetaTrader 5, live data, paper state) runs locally; only the static demo in
+[`public/`](public/) is deployed to Vercel.
+
 ---
 
 ## How a decision is made
