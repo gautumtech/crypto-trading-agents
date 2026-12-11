@@ -1,5 +1,7 @@
 # Crypto-Trading-Agents
 
+[![CI](https://github.com/gautumtech/crypto-trading-agents/actions/workflows/ci.yml/badge.svg)](https://github.com/gautumtech/crypto-trading-agents/actions/workflows/ci.yml)
+
 A multi-agent trading system for **crypto and forex**. Four Claude agents analyse
 each instrument and argue to a decision; a deterministic risk layer then decides
 whether that decision is allowed to reach a broker.
