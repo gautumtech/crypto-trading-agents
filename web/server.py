@@ -8,12 +8,15 @@ be exposed to a network.
 from __future__ import annotations
 
 import asyncio
+import base64
 import logging
 import math
+import os
+import secrets
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -33,6 +36,35 @@ log = logging.getLogger(__name__)
 STATIC_DIR = Path(__file__).parent / "static"
 
 app = FastAPI(title="Crypto-Trading-Agents", docs_url="/api/docs")
+
+# Optional HTTP Basic Auth. This server is localhost-only by default; if it is
+# ever exposed on a network (a cloud deploy), set DASHBOARD_PASSWORD so the
+# dashboard - which can toggle the kill switch and run cycles - is not open to
+# anyone with the URL. When the var is empty (the local default) auth is off.
+_DASH_USER = os.getenv("DASHBOARD_USER", "admin")
+_DASH_PASS = os.getenv("DASHBOARD_PASSWORD", "")
+
+
+@app.middleware("http")
+async def _basic_auth(request: Request, call_next):
+    if _DASH_PASS and request.url.path != "/healthz":
+        header = request.headers.get("authorization", "")
+        ok = False
+        if header.startswith("Basic "):
+            try:
+                user, _, pw = base64.b64decode(header[6:]).decode().partition(":")
+                ok = (secrets.compare_digest(user, _DASH_USER)
+                      and secrets.compare_digest(pw, _DASH_PASS))
+            except Exception:  # noqa: BLE001 - malformed header is just a 401
+                ok = False
+        if not ok:
+            return Response(
+                "Authentication required", status_code=401,
+                headers={"WWW-Authenticate": 'Basic realm="dashboard"'},
+            )
+    return await call_next(request)
+
+
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 # One cycle at a time - concurrent cycles would double-size positions.
@@ -43,6 +75,12 @@ _last_cycle: list[dict] = []
 def _settings():
     settings, reason = load_settings()
     return settings, reason
+
+
+@app.get("/healthz")
+def healthz() -> dict:
+    """Unauthenticated liveness probe for a host's health check."""
+    return {"ok": True}
 
 
 @app.get("/")

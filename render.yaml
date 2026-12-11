@@ -1,0 +1,44 @@
+# Render blueprint — deploy the dashboard where a stateful Python server can run.
+# In the Render dashboard: New + > Blueprint, point it at this repo, then set the
+# secret env vars marked `sync: false`. See DEPLOY.md for the full walkthrough.
+#
+# NOTE: forex via MetaTrader 5 cannot run on Linux. Use FOREX_BACKEND=oanda with
+# OANDA credentials, or keep a crypto-only watchlist. Keep TRADING_MODE=paper.
+services:
+  - type: web
+    name: crypto-trading-dashboard
+    runtime: python
+    plan: free                       # free spins down when idle and has no persistent disk
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn web.server:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      # --- safety: never let a public deploy place real orders ---
+      - key: TRADING_MODE
+        value: paper
+      - key: LIVE_TRADING_CONFIRM
+        value: ""
+      # --- dashboard login (set a strong password in the Render UI) ---
+      - key: DASHBOARD_USER
+        value: admin
+      - key: DASHBOARD_PASSWORD
+        sync: false
+      # --- data venues ---
+      # MT5 is impossible on Linux; use OANDA for forex (needs a token) or drop
+      # forex from config.yaml. Binance often geo-blocks cloud IPs, so kraken is
+      # a safer default for crypto data.
+      - key: FOREX_BACKEND
+        value: oanda
+      - key: CRYPTO_EXCHANGE
+        value: kraken
+      - key: OANDA_ENVIRONMENT
+        value: practice
+      - key: OANDA_ACCOUNT_ID
+        sync: false
+      - key: OANDA_API_TOKEN
+        sync: false
+      # --- LLM key, only needed to RUN a cycle (not to view the dashboard) ---
+      - key: ANTHROPIC_API_KEY
+        sync: false
