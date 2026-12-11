@@ -181,10 +181,12 @@ function renderDemo() {
   if (!DEMO.built) demoBuild();
   const { W, H, padL, padR, padT, padB, k } = DEMO;
   const c = DEMO.candles, n = c.length;
+  // Scale to the candles revealed so far (not the whole future series), so the
+  // chart fills the frame as it plays; add the trade levels once in a position.
   let lo = Infinity, hi = -Infinity;
-  for (const p of c) { if (p.l < lo) lo = p.l; if (p.h > hi) hi = p.h; }
-  lo = Math.min(lo, DEMO.stop); hi = Math.max(hi, DEMO.target);
-  const pad = (hi - lo) * 0.06; lo -= pad; hi += pad;
+  for (let i = 0; i <= k && i < n; i++) { const p = c[i]; if (p.l < lo) lo = p.l; if (p.h > hi) hi = p.h; }
+  if (k >= DEMO.entryIdx) { lo = Math.min(lo, DEMO.stop); hi = Math.max(hi, DEMO.target); }
+  const pad = (hi - lo) * 0.08 || 1; lo -= pad; hi += pad;
   const X = (i) => padL + i / (n - 1) * (W - padL - padR);
   const Y = (v) => padT + (1 - (v - lo) / (hi - lo)) * (H - padT - padB);
   const slot = (W - padL - padR) / n, bw = Math.max(1.4, Math.min(slot * 0.6, 7));
