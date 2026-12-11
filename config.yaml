@@ -1,0 +1,102 @@
+# Crypto-Trading-Agents configuration.
+# Secrets live in .env, never here.
+
+# Which LLM provider runs the agents: anthropic | openai
+# LLM_PROVIDER in .env overrides this.
+provider: anthropic
+
+# Must match the provider. anthropic -> claude-*, openai -> gpt-*
+# A mismatch is caught at startup and falls back to that provider's default.
+model: claude-haiku-4-5
+
+effort: medium          # low | medium | high | xhigh | max
+
+# Which venue serves the forex instruments: oanda | mt5
+# FOREX_BACKEND in .env overrides this.
+#   oanda - REST API, needs OANDA_API_TOKEN + OANDA_ACCOUNT_ID
+#   mt5   - a MetaTrader 5 terminal running on this machine. Needs no API key
+#           if the terminal is already open and logged in. Windows only.
+forex_backend: mt5
+
+# Instruments the committee analyses each cycle.
+# market: crypto -> routed to ccxt;  forex -> routed to forex_backend above.
+# Forex symbols may be written OANDA-style (EUR_USD); the MT5 backend maps
+# them onto whatever the broker calls them (EURUSD, EURUSD.a, EURUSDm).
+watchlist:
+  - symbol: BTC/USDT
+    market: crypto
+    timeframe: 1h
+  - symbol: ETH/USDT
+    market: crypto
+    timeframe: 1h
+  - symbol: EUR_USD
+    market: forex
+    timeframe: H1
+
+# How many candles to pull for indicator computation.
+lookback: 300
+
+# Seconds between decision cycles.
+interval_seconds: 900
+
+# Adversarial bull/bear debate before the risk manager speaks.
+# Costs 3 extra model calls per instrument per cycle. Turn off to halve cost.
+enable_debate: true
+
+# Feed the Fear & Greed index to the context analyst (crypto only, free).
+enable_sentiment: true
+
+# Let the head trader read its own scored track record from the journal.
+enable_reflection: true
+
+# Bars ahead used to grade a past decision as win/loss.
+score_horizon: 6
+
+# Free-text trading style handed to every agent. Set to null to disable.
+preferences_file: preferences.md
+
+# Deterministic entry gate. Runs BEFORE any model is called: when no setup is
+# present the cycle stops there and costs nothing, so this is also the single
+# biggest saving on API credit.
+#
+# A rule can never place a trade on its own - the committee must still agree
+# and the risk guard must still approve. It only decides whether there is
+# anything worth asking about.
+#
+# Set enabled: false to go back to asking the committee about every instrument.
+strategy:
+  enabled: true
+  rule: trend_following
+  params:
+    # Minimum ADX for the trend to count as real rather than chop.
+    adx_min: 20
+    # Do not buy into an already-stretched move, or sell an exhausted one.
+    rsi_max: 70
+    rsi_min: 30
+    # Require the 50 and 200 EMAs to agree on direction, not just 20 vs 50.
+    require_ema200: true
+    # Require MACD momentum to point the same way.
+    require_macd: true
+
+risk:
+  # NOTE: these are tuned for a SMALL (~$100) account. The exchange will not
+  # accept an order below ~$10, which is already 10% of $100 - so on a tiny
+  # account the per-trade percentage is forced to be large. On a bigger account
+  # drop max_position_pct back to 0.02 and max_total_exposure_pct to 0.20.
+  #
+  # Fraction of account equity allocated to a single new position.
+  max_position_pct: 0.15
+  # Hard ceiling on total deployed capital (allows ~3 positions at 15%).
+  max_total_exposure_pct: 0.45
+  # Max simultaneous open positions.
+  max_open_positions: 3
+  # Trading halts for the rest of the day past this realised+unrealised loss.
+  max_daily_loss_pct: 0.05
+  # Reject any trade whose model confidence is below this.
+  min_confidence: 0.65
+  # Smallest order the exchange accepts, in quote currency (USDT). An approved
+  # trade below this is raised to it when the ceiling allows.
+  min_order_usd: 10.0
+  # Stop loss / take profit as ATR multiples.
+  stop_loss_atr_mult: 2.0
+  take_profit_atr_mult: 3.0

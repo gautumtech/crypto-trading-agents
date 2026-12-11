@@ -1,0 +1,10 @@
+.env
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+state/
+logs/
+*.log
+.pytest_cache/
+KILL_SWITCH

@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trend-Following Strategy — Live Demo</title>
+<meta name="description" content="Interactive demo of a deterministic trend-following entry gate: EMA stack, ADX, RSI and MACD, with ATR-based stop and target.">
+<style>
+  :root {
+    --bg: #0b0f14; --surface-1: #121820; --card: #141b24; --plane: #1b232d;
+    --baseline: #5b6b7a; --gridline: #222c37;
+    --text: #e6edf3; --text-secondary: #b4c0cc; --text-muted: #8b98a5;
+    --good: #26a69a; --good-text: #4db6ac; --critical: #ef5350;
+    --series-1: #4db6ac;
+    --c-ema20: #f0b429; --c-ema50: #3b82f6; --c-ema200: #a855f7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.5; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 28px 18px 60px; }
+  header h1 { font-size: 22px; margin: 0 0 4px; }
+  header p { color: var(--text-muted); margin: 0 0 4px; font-size: 14px; }
+  header a { color: var(--good-text); }
+  .small { font-size: 12px; } .muted { color: var(--text-muted); }
+  .card { background: var(--card); border: 1px solid var(--gridline); border-radius: 12px; }
+  h2 { font-size: 15px; letter-spacing: .02em; margin: 26px 0 10px; }
+  .chart-tabs { display: inline-flex; gap: 4px; }
+  .chart-tabs button { font-size: 12px; font-weight: 600; padding: 5px 11px; cursor: pointer;
+    border: 1px solid var(--gridline); border-radius: 6px; background: var(--plane); color: var(--text-secondary); }
+  .chart-tabs button[data-active] { background: var(--good); color: #06231f; border-color: var(--good); }
+  .chart-note { margin: 6px 2px 2px; }
+
+  .demo-card { padding: 14px 16px; }
+  .demo-head { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+  .demo-scrub { flex: 1; min-width: 160px; accent-color: var(--series-1); }
+  .demo-verdict { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 6px; white-space: nowrap; }
+  .demo-verdict.none  { color: var(--text-muted); background: var(--plane); }
+  .demo-verdict.long  { color: var(--good-text); background: color-mix(in srgb, var(--good) 16%, transparent); }
+  .demo-verdict.short { color: var(--critical); background: color-mix(in srgb, var(--critical) 16%, transparent); }
+  .demo-verdict.trade { color: #06231f; background: var(--good); }
+  .demo-grid { display: grid; grid-template-columns: 1fr 236px; gap: 14px; align-items: start; }
+  @media (max-width: 720px) { .demo-grid { grid-template-columns: 1fr; } }
+  .demo-wrap svg { display: block; width: 100%; height: auto; }
+  .demo-checks { display: flex; flex-direction: column; gap: 6px; }
+  .demo-chk { display: flex; align-items: center; gap: 8px; font-size: 12.5px; padding: 5px 8px; border-radius: 5px; background: var(--plane); }
+  .demo-chk .ic { width: 16px; height: 16px; border-radius: 50%; flex: none; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #06231f; }
+  .demo-chk.ok .ic { background: var(--good); } .demo-chk.no .ic { background: var(--text-muted); }
+  .demo-chk b { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--text); }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; font-size: 12px; color: var(--text-muted); }
+  .legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+  .params { display: flex; gap: 8px 18px; flex-wrap: wrap; margin-top: 10px; font-size: 12px; color: var(--text-secondary); }
+  .params b { color: var(--text); font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Trend-Following Strategy — Interactive Demo</h1>
+    <p>A deterministic entry gate: trade only with an established trend confirmed by ADX, momentum (MACD) agreeing, and RSI not yet stretched — with an ATR-based stop and target. Press play and watch the gate decide.</p>
+    <p class="small">Part of the <a id="repoLink" href="https://github.com/gautumtech/crypto-trading-agents" target="_blank" rel="noopener">Crypto-Trading-Agents</a> project. This page is a self-contained demo (no live data or account needed).</p>
+  </header>
+
+  <section>
+    <h2>How the strategy works</h2>
+    <div class="card demo-card">
+      <div class="demo-head">
+        <div id="demoDir" class="chart-tabs">
+          <button data-dir="long" data-active>Long</button>
+          <button data-dir="short">Short</button>
+        </div>
+        <div class="chart-tabs">
+          <button id="demoPlay">▶ Play</button>
+          <button id="demoReset">Reset</button>
+        </div>
+        <input id="demoScrub" type="range" min="0" max="100" value="0" class="demo-scrub" aria-label="Scrub the demo">
+        <div id="demoVerdict" class="demo-verdict none">—</div>
+      </div>
+      <div class="demo-grid">
+        <div id="demoWrap" class="demo-wrap"></div>
+        <div id="demoChecks" class="demo-checks"></div>
+      </div>
+      <p id="demoCaption" class="chart-note small muted">Press play to watch the entry gate decide.</p>
+      <div class="legend">
+        <span><i style="background:var(--c-ema20)"></i>EMA20</span>
+        <span><i style="background:var(--c-ema50)"></i>EMA50</span>
+        <span><i style="background:var(--c-ema200)"></i>EMA200</span>
+      </div>
+      <div class="params" id="demoParams"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmt = (v, d = 2) => (v == null ? "—" : Number(v).toFixed(d));
+
+/* These mirror the live project's config.yaml (strategy.params + risk). */
+const CFG = { adx_min: 20, rsi_max: 70, rsi_min: 30, require_ema200: true,
+  require_macd: true, stop_mult: 2.0, tp_mult: 3.0 };
+
+const DEMO = { k: 0, timer: null, built: false, dir: "long", cfg: CFG,
+  W: 760, H: 300, padL: 10, padR: 70, padT: 24, padB: 22, start: 30 };
+
+function _ema(v, p) { const o = Array(v.length).fill(null), k = 2 / (p + 1); let e = v[0]; o[0] = e;
+  for (let i = 1; i < v.length; i++) { e = v[i] * k + e * (1 - k); o[i] = e; } return o; }
+function _rsi(cl, p = 14) { const o = Array(cl.length).fill(null); let g = 0, l = 0;
+  for (let i = 1; i <= p && i < cl.length; i++) { const d = cl[i] - cl[i - 1]; if (d >= 0) g += d; else l -= d; }
+  g /= p; l /= p; o[p] = l === 0 ? 100 : 100 - 100 / (1 + g / l);
+  for (let i = p + 1; i < cl.length; i++) { const d = cl[i] - cl[i - 1];
+    g = (g * (p - 1) + (d > 0 ? d : 0)) / p; l = (l * (p - 1) + (d < 0 ? -d : 0)) / p;
+    o[i] = l === 0 ? 100 : 100 - 100 / (1 + g / l); } return o; }
+function _macdHist(cl) { const e12 = _ema(cl, 12), e26 = _ema(cl, 26);
+  const macd = cl.map((_, i) => e12[i] - e26[i]); const sig = _ema(macd, 9);
+  return macd.map((m, i) => m - sig[i]); }
+function _atr(h, l, c, p = 14) { const tr = [0];
+  for (let i = 1; i < c.length; i++) tr.push(Math.max(h[i] - l[i], Math.abs(h[i] - c[i - 1]), Math.abs(l[i] - c[i - 1])));
+  const o = Array(c.length).fill(null); let a = 0;
+  for (let i = 1; i <= p && i < c.length; i++) a += tr[i]; a /= p; o[p] = a;
+  for (let i = p + 1; i < c.length; i++) { a = (a * (p - 1) + tr[i]) / p; o[i] = a; } return o; }
+function _adx(h, l, c, p = 14) { const len = c.length, o = Array(len).fill(null);
+  const tr = [0], pdm = [0], ndm = [0];
+  for (let i = 1; i < len; i++) { const up = h[i] - h[i - 1], dn = l[i - 1] - l[i];
+    pdm.push(up > dn && up > 0 ? up : 0); ndm.push(dn > up && dn > 0 ? dn : 0);
+    tr.push(Math.max(h[i] - l[i], Math.abs(h[i] - c[i - 1]), Math.abs(l[i] - c[i - 1]))); }
+  let atr = 0, ap = 0, an = 0; for (let i = 1; i <= p; i++) { atr += tr[i]; ap += pdm[i]; an += ndm[i]; }
+  const dx = Array(len).fill(0);
+  const DX = () => { const pdi = 100 * ap / (atr || 1), ndi = 100 * an / (atr || 1); return 100 * Math.abs(pdi - ndi) / ((pdi + ndi) || 1); };
+  dx[p] = DX();
+  for (let i = p + 1; i < len; i++) { atr = atr - atr / p + tr[i]; ap = ap - ap / p + pdm[i]; an = an - an / p + ndm[i]; dx[i] = DX(); }
+  let a = 0; for (let i = p; i < 2 * p && i < len; i++) a += dx[i]; a /= p;
+  if (2 * p - 1 < len) o[2 * p - 1] = a;
+  for (let i = 2 * p; i < len; i++) { a = (a * (p - 1) + dx[i]) / p; o[i] = a; } return o; }
+
+function demoBuild() {
+  const up = DEMO.dir === "long";
+  let seed = up ? 987654321 : 192837465;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+  const n = 140, cndl = []; let price = 100;
+  for (let i = 0; i < n; i++) {
+    let drift;
+    if (i < 60) drift = (100 - price) * 0.28 + (rnd() - 0.5) * 1.6;
+    else { const withT = up ? 0.6 : -0.6, against = up ? -0.42 : 0.42;
+      drift = ((i % 4 === 3) ? against : withT) + (rnd() - 0.5) * 0.25; }
+    const o = price, c = Math.max(1, o + drift);
+    const h = Math.max(o, c) + rnd() * 0.3, l = Math.min(o, c) - rnd() * 0.3;
+    cndl.push({ o, h, l, c }); price = c;
+  }
+  const cl = cndl.map((d) => d.c), hi = cndl.map((d) => d.h), lo = cndl.map((d) => d.l);
+  const d = { candles: cndl, ema20: _ema(cl, 20), ema50: _ema(cl, 50), ema200: _ema(cl, 200),
+    rsi: _rsi(cl, 14), hist: _macdHist(cl), adx: _adx(hi, lo, cl, 14), atr: _atr(hi, lo, cl, 14) };
+  Object.assign(DEMO, d);
+  d.entryIdx = -1;
+  for (let i = 58; i < n; i++) if (demoGate(i).every((x) => x.ok)) { d.entryIdx = i; break; }
+  if (d.entryIdx < 0) d.entryIdx = 80;
+  const e = cndl[d.entryIdx].c, atr = d.atr[d.entryIdx] || 0.5, sm = DEMO.cfg.stop_mult, tm = DEMO.cfg.tp_mult;
+  d.entry = e; d.stop = up ? e - atr * sm : e + atr * sm; d.target = up ? e + atr * tm : e - atr * tm;
+  d.exitIdx = -1;
+  for (let i = d.entryIdx + 1; i < n; i++) { if (up ? cndl[i].h >= d.target : cndl[i].l <= d.target) { d.exitIdx = i; break; } }
+  if (d.exitIdx < 0) d.exitIdx = n - 1;
+  Object.assign(DEMO, d, { built: true });
+}
+
+function demoGate(i) {
+  const cfg = DEMO.cfg, up = DEMO.dir === "long";
+  const e20 = DEMO.ema20[i], e50 = DEMO.ema50[i], e200 = DEMO.ema200[i];
+  const adx = DEMO.adx[i], rsi = DEMO.rsi[i], h = DEMO.hist[i];
+  const rows = [];
+  rows.push({ label: `EMA20 ${up ? ">" : "<"} EMA50`, ok: up ? e20 > e50 : e20 < e50, val: `${e20.toFixed(2)} / ${e50.toFixed(2)}` });
+  if (cfg.require_ema200) rows.push({ label: `EMA50 ${up ? ">" : "<"} EMA200`, ok: up ? e50 > e200 : e50 < e200, val: `${e50.toFixed(2)} / ${e200.toFixed(2)}` });
+  rows.push({ label: `ADX ≥ ${cfg.adx_min}`, ok: adx != null && adx >= cfg.adx_min, val: adx != null ? adx.toFixed(1) : "—" });
+  rows.push(up
+    ? { label: `RSI < ${cfg.rsi_max}`, ok: rsi != null && rsi < cfg.rsi_max, val: rsi != null ? rsi.toFixed(1) : "—" }
+    : { label: `RSI > ${cfg.rsi_min}`, ok: rsi != null && rsi > cfg.rsi_min, val: rsi != null ? rsi.toFixed(1) : "—" });
+  if (cfg.require_macd) rows.push({ label: `MACD hist ${up ? ">" : "<"} 0`, ok: up ? h > 0 : h < 0, val: (h >= 0 ? "+" : "") + h.toFixed(2) });
+  return rows;
+}
+
+function renderDemo() {
+  if (!DEMO.built) demoBuild();
+  const { W, H, padL, padR, padT, padB, k } = DEMO;
+  const c = DEMO.candles, n = c.length;
+  let lo = Infinity, hi = -Infinity;
+  for (const p of c) { if (p.l < lo) lo = p.l; if (p.h > hi) hi = p.h; }
+  lo = Math.min(lo, DEMO.stop); hi = Math.max(hi, DEMO.target);
+  const pad = (hi - lo) * 0.06; lo -= pad; hi += pad;
+  const X = (i) => padL + i / (n - 1) * (W - padL - padR);
+  const Y = (v) => padT + (1 - (v - lo) / (hi - lo)) * (H - padT - padB);
+  const slot = (W - padL - padR) / n, bw = Math.max(1.4, Math.min(slot * 0.6, 7));
+  let bars = "";
+  for (let i = 0; i <= k && i < n; i++) {
+    const p = c[i], up = p.c >= p.o, col = up ? "var(--good)" : "var(--critical)", fill = up ? "var(--surface-1)" : "var(--critical)";
+    const yt = Y(Math.max(p.o, p.c)), yb = Y(Math.min(p.o, p.c)), x = X(i);
+    bars += `<line x1="${x.toFixed(1)}" y1="${Y(p.h).toFixed(1)}" x2="${x.toFixed(1)}" y2="${Y(p.l).toFixed(1)}" stroke="${col}" stroke-width="1"/>`
+          + `<rect x="${(x - bw / 2).toFixed(1)}" y="${yt.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, yb - yt).toFixed(1)}" fill="${fill}" stroke="${col}" stroke-width="1"/>`;
+  }
+  const emaPath = (arr, color) => { let dP = "", pen = false;
+    for (let i = 0; i <= k && i < n; i++) { if (arr[i] == null) { pen = false; continue; }
+      dP += `${pen ? "L" : "M"}${X(i).toFixed(1)} ${Y(arr[i]).toFixed(1)}`; pen = true; }
+    return `<path d="${dP}" fill="none" stroke="${color}" stroke-width="1.4"/>`; };
+  const emas = emaPath(DEMO.ema200, "var(--c-ema200)") + emaPath(DEMO.ema50, "var(--c-ema50)") + emaPath(DEMO.ema20, "var(--c-ema20)");
+  let trade = "";
+  if (k >= DEMO.entryIdx) {
+    const x0 = X(DEMO.entryIdx), xR = W - padR, dUp = DEMO.dir === "long", eCol = dUp ? "var(--good)" : "var(--critical)";
+    const lvl = (v, col, name, dash) => `<line x1="${x0.toFixed(1)}" y1="${Y(v).toFixed(1)}" x2="${xR.toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="${col}" stroke-width="1.1" stroke-dasharray="${dash}"/>`
+      + `<text x="${(xR + 4).toFixed(1)}" y="${(Y(v) + 3).toFixed(1)}" font-size="9.5" font-weight="700" fill="${col}">${name}</text>`;
+    trade += lvl(DEMO.target, "var(--good)", "TARGET", "2 3") + lvl(DEMO.stop, "var(--critical)", "STOP", "2 3") + lvl(DEMO.entry, "var(--text-secondary)", "ENTRY", "4 3");
+    const my = Y(DEMO.entry);
+    const tri = dUp ? `${x0},${(my + 9).toFixed(1)} ${(x0 - 5)},${(my + 18).toFixed(1)} ${(x0 + 5)},${(my + 18).toFixed(1)}`
+                    : `${x0},${(my - 9).toFixed(1)} ${(x0 - 5)},${(my - 18).toFixed(1)} ${(x0 + 5)},${(my - 18).toFixed(1)}`;
+    trade += `<polygon points="${tri}" fill="${eCol}"/><circle cx="${x0.toFixed(1)}" cy="${my.toFixed(1)}" r="3.5" fill="${eCol}" stroke="var(--surface-1)" stroke-width="1.5"/>`;
+    if (k >= DEMO.exitIdx) { const xe = X(DEMO.exitIdx), ye = Y(DEMO.target);
+      trade += `<rect x="${(xe - 4).toFixed(1)}" y="${(ye - 4).toFixed(1)}" width="8" height="8" fill="var(--good)" stroke="var(--surface-1)" stroke-width="1.5" transform="rotate(45 ${xe.toFixed(1)} ${ye.toFixed(1)})"/>`; }
+  }
+  const ph = `<line x1="${X(Math.min(k, n - 1)).toFixed(1)}" y1="${padT}" x2="${X(Math.min(k, n - 1)).toFixed(1)}" y2="${H - padB}" stroke="var(--baseline)" stroke-width="1" opacity="0.35"/>`;
+  $("demoWrap").innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="strategy demo">${emas}${bars}${trade}${ph}</svg>`;
+
+  const cfg = DEMO.cfg, up = DEMO.dir === "long";
+  const checks = demoGate(Math.min(k, n - 1)), fired = checks.every((x) => x.ok);
+  $("demoChecks").innerHTML = checks.map((x) => `<div class="demo-chk ${x.ok ? "ok" : "no"}"><span class="ic">${x.ok ? "✓" : "·"}</span>${x.label}<b>${x.val}</b></div>`).join("");
+  const rr = (cfg.tp_mult / cfg.stop_mult).toFixed(1), v = $("demoVerdict");
+  let caption;
+  if (k >= DEMO.exitIdx) { v.className = "demo-verdict trade"; v.textContent = "TARGET HIT ✓";
+    caption = `Target reached — the position closes in profit at the ${cfg.tp_mult}×ATR target (${rr}:1 reward-to-risk). Cutting losers at the stop and letting winners reach the target is the edge.`; }
+  else if (k >= DEMO.entryIdx) { v.className = "demo-verdict trade"; v.textContent = up ? "IN TRADE ▲" : "IN TRADE ▼";
+    caption = `Gate fired → committee agreed → risk guard approved → ${up ? "BUY" : "SELL"}. The stop sits ${cfg.stop_mult}×ATR ${up ? "below" : "above"} entry and the target ${cfg.tp_mult}×ATR ${up ? "above" : "below"} (${rr}:1). Now it rides the trend.`; }
+  else if (fired) { v.className = up ? "demo-verdict long" : "demo-verdict short"; v.textContent = up ? "LONG SETUP" : "SHORT SETUP";
+    caption = up
+      ? `All conditions line up: trend stacked up (EMA20>50>200), ADX ≥ ${cfg.adx_min} confirms a real trend not chop, MACD momentum positive, RSI still below ${cfg.rsi_max}. This is a long setup.`
+      : `All conditions line up: trend stacked down (EMA20<50<200), ADX ≥ ${cfg.adx_min} confirms a real trend not chop, MACD momentum negative, RSI still above ${cfg.rsi_min}. This is a short setup.`; }
+  else { v.className = "demo-verdict none"; v.textContent = "NO SETUP";
+    caption = `Most of the time nothing lines up — EMAs tangled, ADX below ${cfg.adx_min} (chop). The gate refuses and no model is even called. Doing nothing is the default; patience is the strategy.`; }
+  $("demoCaption").textContent = caption;
+  $("demoScrub").value = String(k);
+}
+
+function demoSeek(k, playing) { if (!DEMO.built) demoBuild();
+  DEMO.k = Math.max(DEMO.start, Math.min(k, DEMO.candles.length - 1)); if (!playing) demoStop(); renderDemo(); }
+function demoStop() { if (DEMO.timer) { clearInterval(DEMO.timer); DEMO.timer = null; } const b = $("demoPlay"); if (b) b.textContent = "▶ Play"; }
+function demoToggle() { if (DEMO.timer) { demoStop(); return; } if (!DEMO.built) demoBuild();
+  if (DEMO.k >= DEMO.candles.length - 1) DEMO.k = DEMO.start; $("demoPlay").textContent = "⏸ Pause";
+  DEMO.timer = setInterval(() => { DEMO.k++;
+    if (DEMO.k >= DEMO.candles.length - 1) { DEMO.k = DEMO.candles.length - 1; renderDemo(); demoStop(); return; } renderDemo(); }, 160);
+  renderDemo(); }
+function demoSetDir(dir) { DEMO.dir = dir; DEMO.built = false;
+  $("demoDir").querySelectorAll("button").forEach((b) => b.toggleAttribute("data-active", b.dataset.dir === dir));
+  demoBuild(); DEMO.k = DEMO.start; demoStop(); $("demoScrub").max = String(DEMO.candles.length - 1); renderDemo(); }
+
+function demoParams() {
+  const c = DEMO.cfg;
+  $("demoParams").innerHTML =
+    `<span>ADX floor <b>${c.adx_min}</b></span><span>RSI band <b>${c.rsi_min}–${c.rsi_max}</b></span>` +
+    `<span>EMA200 filter <b>${c.require_ema200 ? "on" : "off"}</b></span><span>MACD filter <b>${c.require_macd ? "on" : "off"}</b></span>` +
+    `<span>Stop <b>${c.stop_mult}×ATR</b></span><span>Target <b>${c.tp_mult}×ATR</b></span><span>R:R <b>${(c.tp_mult / c.stop_mult).toFixed(1)}:1</b></span>`;
+}
+
+demoBuild(); DEMO.k = DEMO.start;
+$("demoScrub").min = String(DEMO.start);
+$("demoScrub").max = String(DEMO.candles.length - 1);
+$("demoPlay").onclick = demoToggle;
+$("demoReset").onclick = () => demoSeek(DEMO.start, false);
+$("demoScrub").oninput = (e) => demoSeek(+e.target.value, false);
+$("demoDir").querySelectorAll("button").forEach((b) => b.onclick = () => demoSetDir(b.dataset.dir));
+demoParams();
+renderDemo();
+</script>
+</body>
+</html>

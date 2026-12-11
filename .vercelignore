@@ -1,0 +1,15 @@
+# Only the static demo in public/ is deployed to Vercel.
+# The Python trading engine runs locally (needs MetaTrader 5), not on Vercel.
+src/
+web/
+tests/
+logs/
+state/
+*.py
+requirements.txt
+.pytest_cache/
+.env
+.env.example
+config.yaml
+run_cta.py
+main.py

@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Setup Guide — Crypto-Trading-Agents</title>
+<style>
+  :root {
+    --bg: #0e0f13; --surface: #16181f; --surface-2: #1c1f28;
+    --border: #2a2e3a; --text: #e8eaf0;
+    --text-muted: #9aa0b0; --accent: #5b8cff;
+    --good: #2fbf71; --good-dim: #16351f;
+    --bad: #e5484d; --bad-dim: #3a1b1d;
+    --wait: #d9a93a; --wait-dim: #352b14;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.6 -apple-system, "Segoe UI", system-ui, sans-serif;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 32px 20px 80px; flex: 1; min-width: 0; }
+
+  /* shared sidebar (matches dashboard + settings) */
+  .app { display: flex; min-height: 100vh; align-items: stretch; }
+  .sidebar { width: 232px; flex: none; background: var(--surface);
+    border-right: 1px solid var(--border); position: sticky; top: 0; height: 100vh;
+    overflow-y: auto; display: flex; flex-direction: column; gap: 18px; padding: 18px 14px; }
+  .brand { font-size: 14px; font-weight: 700; padding: 2px 6px; line-height: 1.3; color: var(--text); }
+  .brand small { display: block; font-weight: 500; color: var(--text-muted); font-size: 11px; }
+  .nav { display: flex; flex-direction: column; gap: 2px; }
+  .nav-item { display: flex; align-items: center; gap: 9px; text-decoration: none;
+    color: var(--text-muted); font-size: 13.5px; font-weight: 550; padding: 9px 10px; border-radius: 8px; }
+  .nav-item:hover { background: var(--surface-2); color: var(--text); }
+  .nav-item[data-active] { background: var(--surface-2); color: var(--text);
+    box-shadow: inset 2px 0 0 var(--accent); }
+  .nav-item .ico { width: 16px; text-align: center; opacity: .8; }
+  @media (max-width: 760px) {
+    .app { flex-direction: column; }
+    .sidebar { width: auto; height: auto; position: static; flex-direction: row;
+      flex-wrap: wrap; align-items: center; gap: 10px; }
+    .nav { flex-direction: row; flex-wrap: wrap; }
+  }
+
+  header { display: flex; align-items: center; justify-content: space-between;
+           margin-bottom: 8px; flex-wrap: wrap; gap: 12px; }
+  h1 { font-size: 24px; margin: 0; }
+  .back { color: var(--accent); text-decoration: none; font-size: 15px;
+          border: 1px solid var(--border); padding: 8px 14px; border-radius: 8px; }
+  .back:hover { background: var(--surface); }
+  .lede { color: var(--text-muted); margin: 0 0 24px; }
+
+  /* live status banner */
+  .ready { padding: 14px 18px; border-radius: 10px; margin-bottom: 28px;
+           border: 1px solid var(--border); background: var(--surface);
+           display: flex; gap: 12px; align-items: center; font-weight: 600; }
+  .ready.go  { border-color: var(--good); background: var(--good-dim); }
+  .ready.wait{ border-color: var(--wait); background: var(--wait-dim); }
+  .ready .dot { font-size: 20px; }
+
+  .step { background: var(--surface); border: 1px solid var(--border);
+          border-radius: 12px; padding: 20px 22px; margin-bottom: 16px; }
+  .step-head { display: flex; align-items: center; gap: 14px; margin-bottom: 4px; }
+  .num { flex: none; width: 30px; height: 30px; border-radius: 50%;
+         background: var(--surface-2); border: 1px solid var(--border);
+         display: grid; place-items: center; font-weight: 700; font-size: 15px; }
+  .step-title { font-size: 18px; font-weight: 650; margin: 0; flex: 1; }
+
+  .pill { flex: none; font-size: 13px; font-weight: 600; padding: 4px 10px;
+          border-radius: 20px; border: 1px solid var(--border);
+          display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+  .pill.done { color: var(--good); border-color: var(--good); background: var(--good-dim); }
+  .pill.todo { color: var(--bad);  border-color: var(--bad);  background: var(--bad-dim); }
+  .pill.opt  { color: var(--text-muted); }
+  .pill.wait { color: var(--wait); border-color: var(--wait); }
+
+  .detail { color: var(--text-muted); font-size: 14px; margin: 2px 0 0 44px;
+            font-family: ui-monospace, "Cascadia Code", monospace; }
+  .body { margin: 12px 0 0 44px; }
+  .body ol { margin: 8px 0; padding-left: 20px; }
+  .body li { margin: 6px 0; }
+  .body p { margin: 8px 0; }
+  .fix { margin: 10px 0 0 44px; padding: 10px 14px; border-radius: 8px;
+         background: var(--surface-2); border-left: 3px solid var(--wait);
+         font-size: 14px; color: var(--text); }
+  .fix b { color: var(--wait); }
+  code { background: var(--surface-2); padding: 2px 7px; border-radius: 5px;
+         font-family: ui-monospace, monospace; font-size: 0.9em; color: #ffd9a0; }
+  .key { color: var(--text-muted); font-size: 13px; }
+  a { color: var(--accent); }
+  .muted { color: var(--text-muted); }
+  .cost { background: var(--surface); border: 1px solid var(--border);
+          border-radius: 12px; padding: 20px 22px; margin-top: 28px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+  td, th { padding: 7px 8px; text-align: left; border-bottom: 1px solid var(--border); }
+  th { color: var(--text-muted); font-weight: 600; }
+  td.r, th.r { text-align: right; font-family: ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar">
+  <div class="brand">Crypto-Trading-Agents<small>multi-agent paper trading</small></div>
+  <nav class="nav">
+    <a href="/" class="nav-item"><span class="ico">▣</span>Dashboard</a>
+    <a href="/settings" class="nav-item"><span class="ico">⚙</span>Settings</a>
+    <a href="/guide" class="nav-item" data-active><span class="ico">?</span>Setup guide</a>
+  </nav>
+</aside>
+<div class="wrap">
+  <header>
+    <h1>Setup Guide</h1>
+  </header>
+  <p class="lede">Follow the steps in order. Each one turns
+    <span style="color:var(--good)">green</span> on its own the moment it is
+    ready — this page checks every few seconds, so keep it open while you work.</p>
+
+  <div class="ready" id="readyBanner">
+    <span class="dot">⏳</span><span id="readyText">Checking…</span>
+  </div>
+
+  <!-- STEP 1 -->
+  <section class="step" id="step-llm">
+    <div class="step-head">
+      <div class="num">1</div>
+      <h2 class="step-title">Add your AI key</h2>
+      <span class="pill" data-pill></span>
+    </div>
+    <div class="detail" data-detail></div>
+    <div class="body">
+      <p>The agents are powered by an AI model. You need one key, and a little
+      credit on it. This is the <b>only paid part</b> — everything else is free.
+      The checkmark above shows which key the project currently expects.</p>
+      <ol>
+        <li><b>Anthropic (Claude) —</b> create a key at
+          <a href="https://console.anthropic.com/settings/keys" target="_blank">console.anthropic.com</a>,
+          add credit under Billing, and set <code>ANTHROPIC_API_KEY</code> with
+          <code>LLM_PROVIDER=anthropic</code> in <code>.env</code>.</li>
+        <li><b>OpenAI (GPT) —</b> create a key at
+          <a href="https://platform.openai.com/api-keys" target="_blank">platform.openai.com</a>,
+          add credit under Billing, and set <code>OPENAI_API_KEY</code> with
+          <code>LLM_PROVIDER=openai</code> in <code>.env</code>.</li>
+        <li>Pick <b>one</b> provider — it must match <code>provider:</code> in
+          <code>config.yaml</code> and the <code>model:</code> there
+          (<code>claude-*</code> for Anthropic, <code>gpt-*</code> for OpenAI).</li>
+        <li>Save <code>.env</code>, then restart the dashboard.</li>
+      </ol>
+      <p class="muted">A ChatGPT Plus or Claude Pro subscription does not include
+      API credit — it is billed separately.</p>
+    </div>
+    <div class="fix" data-fix hidden></div>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="step" id="step-crypto">
+    <div class="step-head">
+      <div class="num">2</div>
+      <h2 class="step-title">Crypto works by itself</h2>
+      <span class="pill" data-pill></span>
+    </div>
+    <div class="detail" data-detail></div>
+    <div class="body">
+      <p>Bitcoin and Ethereum prices come from Binance's free public feed.
+      <b>No account, no key, nothing to do.</b> This step should already be green.</p>
+    </div>
+    <div class="fix" data-fix hidden></div>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="step" id="step-forex">
+    <div class="step-head">
+      <div class="num">3</div>
+      <h2 class="step-title">Connect forex <span class="key">(optional)</span></h2>
+      <span class="pill" data-pill></span>
+    </div>
+    <div class="detail" data-detail></div>
+    <div class="body">
+      <p>Only needed if you want the EUR/USD (forex) row. Bitcoin and Ethereum
+      do <b>not</b> need this — skip it if you only care about crypto.</p>
+      <ol>
+        <li>Install <b>MetaTrader 5</b> and open it.</li>
+        <li>The big trap: signing in with your email logs you into
+          <b>MQL5.com</b> — that is a forum account, <b>not</b> a trading account.
+          You need a trading account too.</li>
+        <li>In MT5: <b>File → Open an Account</b> → search <b>MetaQuotes</b> →
+          <b>Open a demo account</b> → fill the form.</li>
+        <li>Done when the title bar shows a number like
+          <code>10013689083 - MetaQuotes-Demo</code> and prices are moving.</li>
+      </ol>
+    </div>
+    <div class="fix" data-fix hidden></div>
+  </section>
+
+  <!-- STEP 3b -->
+  <section class="step" id="step-algo">
+    <div class="step-head">
+      <div class="num">3b</div>
+      <h2 class="step-title">Turn on Algo Trading <span class="key">(only to place forex orders)</span></h2>
+      <span class="pill" data-pill></span>
+    </div>
+    <div class="detail" data-detail></div>
+    <div class="body">
+      <p>In the MT5 toolbar there is a button labelled <b>Algo Trading</b>.
+      Click it so it turns green. Without it, forex prices still work but
+      orders are refused.</p>
+    </div>
+    <div class="fix" data-fix hidden></div>
+  </section>
+
+  <!-- STEP 3c -->
+  <section class="step" id="step-size">
+    <div class="step-head">
+      <div class="num">3c</div>
+      <h2 class="step-title">Make the forex account big enough <span class="key">(optional)</span></h2>
+      <span class="pill" data-pill></span>
+    </div>
+    <div class="detail" data-detail></div>
+    <div class="body">
+      <p>Forex is traded in <b>lots</b>. The smallest a broker accepts is
+      usually 0.01 lots — about <b>$1,000 of currency</b>. For a trade that size
+      to fit inside your risk limit, the forex account has to be big enough.
+      The exact figure is shown in the line above (it depends on your risk
+      setting, so it changes if you change that).</p>
+      <p>A smaller account can still <b>analyse</b> forex — it just can't place
+      forex orders. <b>Crypto is never affected by this</b>, so if you only want
+      crypto you can ignore this step.</p>
+    </div>
+    <div class="fix" data-fix hidden></div>
+  </section>
+
+  <!-- STEP 4 -->
+  <section class="step" id="step-run">
+    <div class="step-head">
+      <div class="num">4</div>
+      <h2 class="step-title">Run it (safely)</h2>
+      <span class="pill opt">paper mode</span>
+    </div>
+    <div class="body">
+      <p>On the dashboard, the buttons do this:</p>
+      <table>
+        <tr><th>Button</th><th>What it does</th></tr>
+        <tr><td><b>Run analysis</b></td><td>Thinks out loud. <b>Never</b> places an order. Safe. Start here.</td></tr>
+        <tr><td><b>Run cycle (orders)</b></td><td>Can place an order — but in paper mode it is pretend money.</td></tr>
+        <tr><td><b>Score history</b></td><td>Grades past decisions once enough time has passed.</td></tr>
+        <tr><td style="color:var(--bad)"><b>Panic</b></td><td>Emergency stop — blocks all new orders.</td></tr>
+      </table>
+      <p style="margin-top:14px">You are in <b>paper mode</b>: all trades use
+      simulated money against a $10,000 practice account. Nothing can spend real
+      funds until you deliberately change two settings in <code>.env</code>.</p>
+    </div>
+  </section>
+
+  <!-- STEP 5 -->
+  <section class="step" id="step-read">
+    <div class="step-head">
+      <div class="num">5</div>
+      <h2 class="step-title">What you will see</h2>
+      <span class="pill opt">reading results</span>
+    </div>
+    <div class="body">
+      <table>
+        <tr><th>Row says…</th><th>It means…</th></tr>
+        <tr><td><b>HOLD</b></td><td>The agents looked and chose not to trade. This is normal and usually correct.</td></tr>
+        <tr><td><b>no setup</b></td><td>The strategy rule saw nothing worth analysing, so no AI was used (and nothing was charged).</td></tr>
+        <tr><td style="color:var(--good)"><b>filled</b></td><td>A trade was placed (pretend money in paper mode).</td></tr>
+        <tr><td style="color:var(--bad)"><b>cycle failed</b></td><td>Something errored that cycle. Old ones stay in the list — they are history, not a live problem.</td></tr>
+      </table>
+      <p style="margin-top:14px">Most of the time you will see <b>HOLD</b> and
+      <b>no setup</b>. That is the system being careful, not broken.</p>
+    </div>
+  </section>
+
+  <!-- COST -->
+  <div class="cost">
+    <h2 style="margin:0 0 6px">What it costs to run</h2>
+    <p class="muted" style="margin:0">Only the AI calls cost money. Everything
+    else — crypto data, forex demo, the index — is free.</p>
+    <table>
+      <tr><th>When</th><th class="r">Rough cost</th></tr>
+      <tr><td>A quiet instrument (no setup)</td><td class="r">$0.00</td></tr>
+      <tr><td>One full think on one instrument</td><td class="r">~$0.05</td></tr>
+      <tr><td>A day, checking hourly</td><td class="r">~$1–2</td></tr>
+    </table>
+    <p class="muted" style="margin:10px 0 0;font-size:13px">Estimate at
+    <code>gpt-5.4-mini</code>, effort medium. The strategy gate keeps most
+    cycles free by skipping quiet markets.</p>
+  </div>
+</div>
+</div>
+
+<script>
+function pillFor(s) {
+  if (s.ok) return ["✓", "done", "done"];
+  // An unfinished OPTIONAL step is a choice, not a problem - keep it calm grey
+  // so it does not read as something broken.
+  if (s.optional) return ["○", "optional — skip if you like", "opt"];
+  return ["✕", "action needed", "todo"];
+}
+
+async function refresh() {
+  let data;
+  try {
+    data = await (await fetch("/api/setup")).json();
+  } catch {
+    return; // dashboard restarting; try again next tick
+  }
+
+  const banner = document.getElementById("readyBanner");
+  const txt = document.getElementById("readyText");
+  if (data.ready) {
+    banner.className = "ready go";
+    banner.querySelector(".dot").textContent = "✓";
+    txt.textContent = "Ready to run — crypto is live and your AI key is set. Open the dashboard and press “Run analysis”.";
+  } else {
+    banner.className = "ready wait";
+    banner.querySelector(".dot").textContent = "⏳";
+    txt.textContent = "Not ready yet — finish the red steps below.";
+  }
+
+  for (const s of data.steps) {
+    const card = document.getElementById("step-" + s.id);
+    if (!card) continue;
+    const pill = card.querySelector("[data-pill]");
+    const detail = card.querySelector("[data-detail]");
+    const fix = card.querySelector("[data-fix]");
+
+    const [icon, label, cls] = pillFor(s);
+    pill.className = "pill " + cls;
+    pill.innerHTML = `<span aria-hidden="true">${icon}</span>${label}`;
+    if (detail) detail.textContent = s.detail || "";
+
+    if (fix) {
+      if (!s.ok && s.fix) {
+        fix.hidden = false;
+        // Optional steps get a softer heading - "if you want it", not "Fix".
+        const head = s.optional ? "To enable it" : "Fix";
+        fix.innerHTML = `<b>${head}:</b> ${s.fix}`;
+        fix.style.borderLeftColor = s.optional
+          ? "var(--text-muted)" : "var(--wait)";
+      } else {
+        fix.hidden = true;
+      }
+    }
+  }
+}
+
+refresh();
+setInterval(refresh, 4000);
+</script>
+</body>
+</html>
